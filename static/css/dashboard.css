@@ -1,0 +1,121 @@
+:root {
+  /* Paleta Macro (extraída do azul do logo) */
+  --brand-primary: #0d2d5a; /* azul principal */
+  --brand-primary-600: #0f376d;
+  --brand-primary-700: #0b2447;
+  --brand-accent: #4ea1ff;
+
+  /* Bootstrap overrides */
+  --bs-primary: var(--brand-primary);
+  --bs-link-color: var(--brand-primary);
+
+  /* Tema claro */
+  --bg: #f5f7fb;
+  --card-bg: #ffffff;
+  --text: #0f172a;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+}
+
+.theme-dark {
+  /* Tema escuro */
+  --bg: #0b1220;
+  --card-bg: #121826;
+  --text: #e5e7eb;
+  --muted: #9aa4b2;
+  --border: #1f2a3a;
+}
+
+/* Base */
+body { background: var(--bg); color: var(--text); }
+.card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 2px 10px rgba(2, 8, 23, 0.06); }
+.status-card { border-left: 4px solid var(--brand-primary); }
+.status-badge { display: inline-block; padding: 4px 8px; border-radius: 6px; color: #fff; }
+.message-item { background: var(--card-bg); }
+
+/* Header estilo Chatvolt */
+.app-header { 
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-600) 60%, var(--brand-primary-700) 100%);
+  color: #fff;
+  border-radius: 12px;
+  padding: 18px 22px;
+}
+.app-header .logo { height: 38px; width: auto; margin-right: 12px; }
+.app-header h1 { font-size: 22px; margin: 0; }
+
+/* Tabs */
+.nav-tabs .nav-link { color: var(--muted); border: none; border-bottom: 3px solid transparent; }
+.nav-tabs .nav-link.active { color: var(--brand-primary); border-color: var(--brand-primary); background: transparent; }
+
+/* Botões */
+.btn-primary { background: var(--brand-primary); border-color: var(--brand-primary); }
+.btn-primary:hover { background: var(--brand-primary-600); border-color: var(--brand-primary-600); }
+.btn-outline-secondary { color: var(--text); border-color: var(--border); }
+.btn-outline-secondary:hover { background: rgba(13,45,90,0.06); }
+
+/* Cards métricas */
+.card.bg-primary, .card.bg-success, .card.bg-info, .card.bg-warning { border: none; border-radius: 14px; }
+
+/* Conversas */
+#conversationsList .card { cursor: default; }
+#conversationsList .card .fw-semibold { font-size: 15px; }
+#conversationsList .card .text-muted.small { color: var(--muted) !important; }
+
+/* Utilidades */
+.small code { background: rgba(13,45,90,0.06); color: var(--brand-primary); padding: 2px 6px; border-radius: 6px; }
+
+/* Layout novo: topbar + sidebar */
+.topbar {
+  background: linear-gradient(135deg, var(--brand-primary) 0%, var(--brand-primary-600) 60%, var(--brand-primary-700) 100%);
+  color: #fff;
+}
+.topbar .logo { height: 28px; width: auto; }
+
+.sidebar {
+  width: 260px;
+  min-height: calc(100vh - 48px);
+  background: var(--card-bg);
+  border-right: 1px solid var(--border);
+  padding: 12px;
+}
+.sidebar-item {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+.sidebar-item:hover { background: rgba(13,45,90,0.06); }
+.sidebar-item.active { background: rgba(13,45,90,0.1); font-weight: 600; }
+.sidebar-sep { border-top: 1px solid var(--border); margin: 10px 0; }
+
+.main-content { flex: 1; }
+.section.d-none { display: none !important; }
+
+/* Sidebar status footer */
+.sidebar-status {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.sidebar-status-title {
+  font-size: 12px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.sidebar-status-item { display: flex; align-items: center; justify-content: space-between; font-size: 12px; margin-bottom: 6px; }
+.sidebar-status .badge { border-radius: 999px; padding: 2px 8px; color: #fff; }
+
+/* Conversation tabs */
+.conv-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.conv-tab {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 6px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.conv-tab.active { background: rgba(13,45,90,0.1); border-color: var(--brand-primary); }
+.conv-search { max-width: 360px; }

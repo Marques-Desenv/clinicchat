@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - ClinicChat</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/static/css/dashboard.css" rel="stylesheet">
+</head>
+<body class="theme-light">
+  <div class="container py-5">
+    <div class="row justify-content-center">
+      <div class="col-md-5">
+        <div class="app-header mb-3 d-flex align-items-center justify-content-between">
+          <div class="d-flex align-items-center">
+            <img src="{{ (tenant.logo_url or '/static/img/logo.png') }}" alt="Logo" class="logo">
+            <h1 class="mb-0">{{ tenant.name or 'ClinicChat' }}</h1>
+          </div>
+        </div>
+        <div class="card p-4">
+          <h5 class="mb-3">Acesso</h5>
+          <form id="loginForm">
+            <div class="mb-3">
+              <label class="form-label">E-mail</label>
+              <input type="email" class="form-control" id="email" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label">Senha</label>
+              <input type="password" class="form-control" id="password">
+              <div class="form-text">Se sua conta foi criada sem senha, apenas informe o e-mail.</div>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Entrar</button>
+          </form>
+          <div id="loginMsg" class="mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      const msg = document.getElementById('loginMsg');
+      msg.innerHTML = '';
+
+      try {
+        const res = await fetch('/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ email, password })
+        });
+        const data = await res.json().catch(() => ({ success: false, error: 'Resposta inválida do servidor' }));
+        if (res.ok && data.success) {
+          window.location.href = '/';
+        } else {
+          msg.innerHTML = `<div class="alert alert-danger">${data.error || `Erro ${res.status}`}</div>`;
+        }
+      } catch (err) {
+        msg.innerHTML = `<div class="alert alert-danger">${err?.message || 'Falha no login'}</div>`;
+      }
+    });
+  </script>
+</body>
+</html>

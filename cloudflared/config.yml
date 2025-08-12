@@ -1,0 +1,8 @@
+tunnel: ${CLOUDFLARE_TUNNEL_ID}
+credentials-file: ${CLOUDFLARE_CREDENTIALS_FILE}
+
+ingress:
+  - hostname: ${WEBHOOK_PUBLIC_HOST}
+    path: /webhook/zapi
+    service: http://localhost:8000
+  - service: http_status:404
