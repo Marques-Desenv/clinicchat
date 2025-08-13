@@ -6,9 +6,7 @@ Interface Web para Monitoramento e Controle do Sistema
 from fastapi import FastAPI, Request, HTTPException, Form, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
+from fastapi.responses import JSONResponse, RedirectResponse
 import uvicorn
 import json
 import asyncio
@@ -68,10 +66,6 @@ app.add_middleware(
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     logger.error(f"422 em {request.url.path}: {exc.errors()}")
     return JSONResponse({"success": False, "error": "Requisição inválida", "details": exc.errors()}, status_code=200)
-
-# Configurar templates e arquivos estáticos
-templates = Jinja2Templates(directory="templates")
-app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Simples sessão em memória (para demo). Em produção, use um backend de sessão.
 SESSIONS: Dict[str, Dict[str, Any]] = {}
@@ -231,11 +225,6 @@ def tenant_from_request(request: Request) -> Dict[str, Any]:
 
 # Rotas de autenticação
 
-@app.get("/login", response_class=HTMLResponse)
-async def login_page(request: Request):
-    tenant = get_tenant_by_code("default") or {}
-    return templates.TemplateResponse("login.html", {"request": request, "tenant": tenant})
-
 @app.post("/login")
 async def login_action(request: Request):
     email: Optional[str] = None
@@ -351,21 +340,6 @@ async def logout(request: Request):
     return resp
 
 # Dashboard protegido
-
-@app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request):
-    user = get_current_user(request)
-    if not user:
-        return RedirectResponse(url="/login")
-    tenant = get_tenant_by_code("default") or {}
-    return templates.TemplateResponse("dashboard.html", {
-        "request": request,
-        "config": Config,
-        "status": system_status,
-        "history": message_history[-10:],
-        "user": user,
-        "tenant": tenant
-    })
 
 # Admin: usuários
 
@@ -761,12 +735,6 @@ async def get_logs(request: Request):
     }
 
 if __name__ == "__main__":
-    # Criar diretórios necessários
-    Path("templates").mkdir(exist_ok=True)
-    Path("static").mkdir(exist_ok=True)
-    Path("static/css").mkdir(exist_ok=True)
-    Path("static/js").mkdir(exist_ok=True)
-
     # Executar aplicação
     uvicorn.run(
         "web_interface:app",
