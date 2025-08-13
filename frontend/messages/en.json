@@ -1,0 +1,33 @@
+{
+  "LoginPage": {
+    "title": "Login",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "buttonText": "Login",
+    "registerPrompt": "Don't have an account?",
+    "registerLink": "Register"
+  },
+  "RegisterPage": {
+    "title": "Register",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "buttonText": "Register",
+    "loginPrompt": "Already have an account?",
+    "loginLink": "Login"
+  },
+  "FilterBar": {
+    "all": "All Chats",
+    "unread": "Unread",
+    "unsolved": "Unsolved",
+    "requestedHuman": "Requested Human",
+    "solved": "Solved"
+  },
+  "ConversationsPage": {
+    "loading": "Loading conversations...",
+    "error": "Error loading conversations",
+    "selectConversation": "Select a conversation",
+    "typeMessage": "Type a message...",
+    "contactDetails": "Contact Details",
+    "name": "Name"
+  }
+}

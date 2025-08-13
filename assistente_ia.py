@@ -14,8 +14,10 @@ logger = logging.getLogger(__name__)
 class AssistenteIA:
     def __init__(self):
         # Configuração para GPT-OSS-20B Local
-        openai.api_key = Config.OPENAI_API_KEY
-        openai.api_base = Config.OPENAI_BASE_URL
+        self.client = openai.AsyncOpenAI(
+            api_key=Config.OPENAI_API_KEY,
+            base_url=Config.OPENAI_BASE_URL,
+        )
         self.model = Config.OPENAI_MODEL
 
         # Sistema de prompts para diferentes tipos de interação
@@ -91,7 +93,7 @@ class AssistenteIA:
         
         Seja informativo e prestativo."""
     
-    def processar_mensagem(self, mensagem: MensagemEntrada) -> RespostaAssistente:
+    async def processar_mensagem(self, mensagem: MensagemEntrada) -> RespostaAssistente:
         """Processa a mensagem e retorna uma resposta estruturada"""
         try:
             # Determina o tipo de interação
@@ -104,7 +106,7 @@ class AssistenteIA:
             contexto = self._construir_contexto(mensagem)
             
             # Gera a resposta usando OpenAI
-            resposta_ia = self._gerar_resposta_ia(system_prompt, contexto)
+            resposta_ia = await self._gerar_resposta_ia(system_prompt, contexto)
             
             # Processa a resposta da IA
             resposta_processada = self._processar_resposta_ia(resposta_ia, mensagem)
@@ -122,33 +124,36 @@ class AssistenteIA:
     def _classificar_interacao(self, conteudo: str) -> str:
         """Classifica o tipo de interação baseado no conteúdo da mensagem"""
         conteudo_lower = conteudo.lower()
-        
+
+        # Palavras-chave para consulta (mais específicas)
+        consulta_keywords = [
+            "verificar", "consultar", "checar", "status do meu agendamento",
+            "qual o status", "confirmar agendamento"
+        ]
+        if any(keyword in conteudo_lower for keyword in consulta_keywords):
+            return "consulta"
+
         # Palavras-chave para agendamento
         agendamento_keywords = [
-            "agendar", "marcar", "consulta", "horário", "data", "marcação",
-            "agendamento", "agenda", "marcar horário", "quero marcar"
+            "agendar", "marcar", "marcação", "agendamento", "marcar horário",
+            "quero marcar", "nova consulta"
         ]
-        
-        # Palavras-chave para consulta
-        consulta_keywords = [
-            "verificar", "consultar", "ver", "checar", "status", "agendamento",
-            "quando", "qual", "onde", "confirmar"
-        ]
-        
+        if any(keyword in conteudo_lower for keyword in agendamento_keywords):
+            return "agendamento"
+
         # Palavras-chave para informações gerais
         info_keywords = [
             "horário", "funcionamento", "endereço", "localização", "preço",
-            "valor", "pagamento", "convênio", "especialidade", "serviço"
+            "valor", "pagamento", "convênio", "especialidade", "serviço", "onde fica"
         ]
-        
-        if any(keyword in conteudo_lower for keyword in agendamento_keywords):
-            return "agendamento"
-        elif any(keyword in conteudo_lower for keyword in consulta_keywords):
-            return "consulta"
-        elif any(keyword in conteudo_lower for keyword in info_keywords):
+        if any(keyword in conteudo_lower for keyword in info_keywords):
             return "informacao"
-        else:
-            return "default"
+
+        # Fallback para consulta se houver palavras ambíguas
+        if any(keyword in conteudo_lower for keyword in ["qual", "quando", "status"]):
+            return "consulta"
+
+        return "default"
     
     def _construir_contexto(self, mensagem: MensagemEntrada) -> str:
         """Constrói o contexto para a IA baseado na mensagem e histórico"""
@@ -177,10 +182,10 @@ class AssistenteIA:
         
         return contexto
     
-    def _gerar_resposta_ia(self, system_prompt: str, contexto: str) -> str:
+    async def _gerar_resposta_ia(self, system_prompt: str, contexto: str) -> str:
         """Gera resposta usando a API do OpenAI"""
         try:
-            response = openai.ChatCompletion.create(
+            response = await self.client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -267,9 +272,13 @@ class AssistenteIA:
                 dados.cpf = cpf_match.group().replace('.', '').replace('-', '')
             
             # Extrai telefone
-            telefone_match = re.search(r'\b\(?\d{2}\)?\s?\d{4,5}-?\d{4}\b', mensagem_original)
+            telefone_match = re.search(r'\((\d{2})\)\s(\d{4,5}-\d{4})', mensagem_original)
             if telefone_match:
-                dados.telefone = telefone_match.group()
+                dados.telefone = f"({telefone_match.group(1)}) {telefone_match.group(2)}"
+            else:
+                telefone_match = re.search(r'(\d{2})\s?(\d{4,5}-\d{4})', mensagem_original)
+                if telefone_match:
+                    dados.telefone = f"({telefone_match.group(1)}) {telefone_match.group(2)}"
             
             # Extrai especialidade
             especialidades = Config.ESPECIALIDADES
@@ -294,7 +303,7 @@ class AssistenteIA:
                 dados.nome = nome
             
             # Verifica se tem dados suficientes
-            if dados.cpf or dados.nome or dados.telefone:
+            if dados.cpf or dados.nome or dados.telefone or dados.especialidade:
                 return dados
             
             return None

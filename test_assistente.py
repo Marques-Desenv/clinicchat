@@ -1,32 +1,22 @@
-#!/usr/bin/env python3
-"""
-Testes para o Assistente Virtual Macro Odontologia
-"""
-
-import unittest
-from unittest.mock import Mock, patch
+import pytest
+from unittest.mock import AsyncMock, patch
 from datetime import datetime, date, time, timedelta
-from models import MensagemEntrada, TipoMensagem, DadosPaciente
+from models import MensagemEntrada, TipoMensagem, DadosAgendamento
 from assistente_ia import AssistenteIA
 from clinicorp_client import ClinicorpClient
 
-class TestAssistenteIA(unittest.TestCase):
+@pytest.fixture
+def assistente():
+    return AssistenteIA()
+
+@pytest.fixture
+def clinicorp_client():
+    return ClinicorpClient()
+
+class TestAssistenteIA:
     """Testes para a classe AssistenteIA"""
-    
-    def setUp(self):
-        """Configuração inicial para cada teste"""
-        self.assistente = AssistenteIA()
-        
-        # Mock da mensagem de teste
-        self.mensagem_teste = MensagemEntrada(
-            id_mensagem="test_001",
-            tipo=TipoMensagem.TEXTO,
-            conteudo="Quero marcar uma consulta de ortodontia",
-            telefone_remetente="5511999999999",
-            timestamp=datetime.now()
-        )
-    
-    def test_classificacao_agendamento(self):
+
+    def test_classificacao_agendamento(self, assistente):
         """Testa classificação de mensagens de agendamento"""
         tipos = [
             "Quero agendar uma consulta",
@@ -36,10 +26,10 @@ class TestAssistenteIA(unittest.TestCase):
         ]
         
         for mensagem in tipos:
-            tipo = self.assistente._classificar_interacao(mensagem)
-            self.assertEqual(tipo, "agendamento", f"Falhou para: {mensagem}")
+            tipo = assistente._classificar_interacao(mensagem)
+            assert tipo == "agendamento", f"Falhou para: {mensagem}"
     
-    def test_classificacao_consulta(self):
+    def test_classificacao_consulta(self, assistente):
         """Testa classificação de mensagens de consulta"""
         tipos = [
             "Quero verificar meu agendamento",
@@ -49,10 +39,10 @@ class TestAssistenteIA(unittest.TestCase):
         ]
         
         for mensagem in tipos:
-            tipo = self.assistente._classificar_interacao(mensagem)
-            self.assertEqual(tipo, "consulta", f"Falhou para: {mensagem}")
+            tipo = assistente._classificar_interacao(mensagem)
+            assert tipo == "consulta", f"Falhou para: {mensagem}"
     
-    def test_classificacao_informacao(self):
+    def test_classificacao_informacao(self, assistente):
         """Testa classificação de mensagens de informação"""
         tipos = [
             "Qual o horário de funcionamento?",
@@ -62,128 +52,116 @@ class TestAssistenteIA(unittest.TestCase):
         ]
         
         for mensagem in tipos:
-            tipo = self.assistente._classificar_interacao(mensagem)
-            self.assertEqual(tipo, "informacao", f"Falhou para: {mensagem}")
+            tipo = assistente._classificar_interacao(mensagem)
+            assert tipo == "informacao", f"Falhou para: {mensagem}"
     
-    def test_extrair_data_amanha(self):
+    def test_extrair_data_amanha(self, assistente):
         """Testa extração de data 'amanhã'"""
         texto = "Quero marcar para amanhã"
-        data = self.assistente._extrair_data(texto)
+        data = assistente._extrair_data(texto)
         
-        self.assertIsNotNone(data)
-        self.assertEqual(data, date.today() + timedelta(days=1))
+        assert data is not None
+        assert data == date.today() + timedelta(days=1)
     
-    def test_extrair_data_proxima_segunda(self):
+    def test_extrair_data_proxima_segunda(self, assistente):
         """Testa extração de data 'próxima segunda'"""
         texto = "Quero marcar para a próxima segunda"
-        data = self.assistente._extrair_data(texto)
+        data = assistente._extrair_data(texto)
         
-        self.assertIsNotNone(data)
+        assert data is not None
         # Verifica se é uma segunda-feira futura
-        self.assertEqual(data.weekday(), 0)
-        self.assertGreater(data, date.today())
-    
-    def test_extrair_data_formato_dd_mm(self):
+        assert data.weekday() == 0
+        assert data > date.today()
+
+    def test_extrair_data_formato_dd_mm(self, assistente):
         """Testa extração de data no formato DD/MM"""
         texto = "Quero marcar para 15/08"
-        data = self.assistente._extrair_data(texto)
+        data = assistente._extrair_data(texto)
         
-        self.assertIsNotNone(data)
-        self.assertEqual(data.day, 15)
-        self.assertEqual(data.month, 8)
+        assert data is not None
+        assert data.day == 15
+        assert data.month == 8
     
-    def test_extrair_hora_formato_hh_mm(self):
+    def test_extrair_hora_formato_hh_mm(self, assistente):
         """Testa extração de hora no formato HH:MM"""
         texto = "Quero marcar para 14:30"
-        hora = self.assistente._extrair_hora(texto)
+        hora = assistente._extrair_hora(texto)
         
-        self.assertIsNotNone(hora)
-        self.assertEqual(hora.hour, 14)
-        self.assertEqual(hora.minute, 30)
+        assert hora is not None
+        assert hora.hour == 14
+        assert hora.minute == 30
     
-    def test_extrair_hora_formato_hh(self):
+    def test_extrair_hora_formato_hh(self, assistente):
         """Testa extração de hora no formato HHh"""
         texto = "Quero marcar para 14h"
-        hora = self.assistente._extrair_hora(texto)
+        hora = assistente._extrair_hora(texto)
         
-        self.assertIsNotNone(hora)
-        self.assertEqual(hora.hour, 14)
-        self.assertEqual(hora.minute, 0)
+        assert hora is not None
+        assert hora.hour == 14
+        assert hora.minute == 0
     
-    def test_extrair_cpf(self):
+    def test_extrair_cpf(self, assistente):
         """Testa extração de CPF"""
         texto = "Meu CPF é 123.456.789-00"
-        dados = self.assistente._extrair_dados(texto, texto)
+        dados = assistente._extrair_dados(texto, texto)
         
-        self.assertIsNotNone(dados)
-        self.assertEqual(dados.cpf, "12345678900")
+        assert dados is not None
+        assert dados.cpf == "12345678900"
     
-    def test_extrair_telefone(self):
+    def test_extrair_telefone(self, assistente):
         """Testa extração de telefone"""
         texto = "Meu telefone é (11) 99999-9999"
-        dados = self.assistente._extrair_dados(texto, texto)
+        dados = assistente._extrair_dados(texto, texto)
         
-        self.assertIsNotNone(dados)
-        self.assertEqual(dados.telefone, "(11) 99999-9999")
+        assert dados is not None
+        assert dados.telefone == "(11) 99999-9999"
     
-    def test_extrair_especialidade(self):
+    def test_extrair_especialidade(self, assistente):
         """Testa extração de especialidade"""
         texto = "Quero consulta de ortodontia"
-        dados = self.assistente._extrair_dados(texto, texto)
+        dados = assistente._extrair_dados(texto, texto)
         
-        self.assertIsNotNone(dados)
-        self.assertEqual(dados.especialidade, "Ortodontia")
+        assert dados is not None
+        assert dados.especialidade == "Ortodontia"
 
-class TestClinicorpClient(unittest.TestCase):
+class TestClinicorpClient:
     """Testes para a classe ClinicorpClient"""
-    
-    def setUp(self):
-        """Configuração inicial para cada teste"""
-        self.client = ClinicorpClient()
-    
-    @patch('requests.get')
-    def test_buscar_paciente_sucesso(self, mock_get):
+
+    @pytest.mark.asyncio
+    @patch('clinicorp_client.ClinicorpClient._make_request', new_callable=AsyncMock)
+    async def test_buscar_paciente_sucesso(self, mock_make_request, clinicorp_client):
         """Testa busca de paciente com sucesso"""
-        # Mock da resposta da API
-        mock_response = Mock()
-        mock_response.status_code = 200
-        mock_response.json.return_value = {
+        mock_make_request.return_value = {
             "id": 123,
             "nome": "João da Silva",
             "cpf": "12345678900"
         }
-        mock_get.return_value = mock_response
         
-        resultado = self.client.buscar_paciente("12345678900")
+        resultado = await clinicorp_client.buscar_paciente("12345678900")
         
-        self.assertIsNotNone(resultado)
-        self.assertEqual(resultado["nome"], "João da Silva")
-        self.assertEqual(resultado["cpf"], "12345678900")
-    
-    @patch('requests.get')
-    def test_buscar_paciente_nao_encontrado(self, mock_get):
+        assert resultado is not None
+        assert resultado["nome"] == "João da Silva"
+        assert resultado["cpf"] == "12345678900"
+
+    @pytest.mark.asyncio
+    @patch('clinicorp_client.ClinicorpClient._make_request', new_callable=AsyncMock)
+    async def test_buscar_paciente_nao_encontrado(self, mock_make_request, clinicorp_client):
         """Testa busca de paciente não encontrado"""
-        # Mock da resposta da API
-        mock_response = Mock()
-        mock_response.status_code = 404
-        mock_get.return_value = mock_response
+        mock_make_request.return_value = None
         
-        resultado = self.client.buscar_paciente("99999999999")
+        resultado = await clinicorp_client.buscar_paciente("99999999999")
         
-        self.assertIsNone(resultado)
-    
-    @patch('requests.post')
-    def test_criar_paciente_sucesso(self, mock_post):
+        assert resultado is None
+
+    @pytest.mark.asyncio
+    @patch('clinicorp_client.ClinicorpClient._make_request', new_callable=AsyncMock)
+    async def test_criar_paciente_sucesso(self, mock_make_request, clinicorp_client):
         """Testa criação de paciente com sucesso"""
-        # Mock da resposta da API
-        mock_response = Mock()
-        mock_response.status_code = 201
-        mock_response.json.return_value = {
+        mock_make_request.return_value = {
             "id": 124,
             "nome": "Maria Santos",
             "cpf": "98765432100"
         }
-        mock_post.return_value = mock_response
         
         dados_paciente = {
             "nome": "Maria Santos",
@@ -191,21 +169,17 @@ class TestClinicorpClient(unittest.TestCase):
             "telefone": "(11) 88888-8888"
         }
         
-        resultado = self.client.criar_paciente(dados_paciente)
+        resultado = await clinicorp_client.criar_paciente(dados_paciente)
         
-        self.assertIsNotNone(resultado)
-        self.assertEqual(resultado["nome"], "Maria Santos")
-        self.assertEqual(resultado["id"], 124)
+        assert resultado is not None
+        assert resultado["nome"] == "Maria Santos"
+        assert resultado["id"] == 124
 
-class TestIntegracao(unittest.TestCase):
+class TestIntegracao:
     """Testes de integração entre componentes"""
-    
-    def setUp(self):
-        """Configuração inicial para cada teste"""
-        self.assistente = AssistenteIA()
-        self.client = ClinicorpClient()
-    
-    def test_fluxo_completo_agendamento(self):
+
+    @pytest.mark.asyncio
+    async def test_fluxo_completo_agendamento(self, assistente, clinicorp_client):
         """Testa fluxo completo de agendamento"""
         # Mensagem do paciente
         mensagem = MensagemEntrada(
@@ -217,29 +191,19 @@ class TestIntegracao(unittest.TestCase):
         )
         
         # Processa com IA
-        resposta = self.assistente.processar_mensagem(mensagem)
+        with patch.object(assistente, '_gerar_resposta_ia', new_callable=AsyncMock) as mock_gerar_resposta:
+            mock_gerar_resposta.return_value = "Claro, agendamento para ortodontia amanhã às 14h. Pode me confirmar seu CPF?"
+            resposta = await assistente.processar_mensagem(mensagem)
         
         # Verifica se a resposta foi gerada
-        self.assertIsNotNone(resposta)
-        self.assertIsNotNone(resposta.mensagem)
+        assert resposta is not None
+        assert resposta.mensagem is not None
         
         # Verifica se a ação foi identificada
         if resposta.acao:
-            self.assertIn(resposta.acao, [
+            assert resposta.acao.value in [
                 "criar_agendamento",
                 "consultar_agendamento",
                 "remarcar_agendamento",
                 "cancelar_agendamento"
-            ])
-
-def run_tests():
-    """Executa todos os testes"""
-    # Configura logging para testes
-    import logging
-    logging.basicConfig(level=logging.WARNING)
-    
-    # Executa os testes
-    unittest.main(verbosity=2)
-
-if __name__ == "__main__":
-    run_tests()
+            ]

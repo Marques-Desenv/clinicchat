@@ -23,6 +23,11 @@ class Config:
     # URL do webhook para Z-API (padrão baseado no subdomínio público)
     WEBHOOK_URL = os.getenv("WEBHOOK_URL") or f"https://{WEBHOOK_PUBLIC_HOST}/webhook/zapi"
 
+    # Z-API (para envio de mensagens)
+    ZAPI_URL = os.getenv("ZAPI_URL", "https://api.z-api.io/v2")
+    ZAPI_CLIENT_ID = os.getenv("ZAPI_CLIENT_ID")
+    ZAPI_TOKEN = os.getenv("ZAPI_TOKEN")
+
     # Banco de dados (PostgreSQL)
     DB_HOST = os.getenv("DB_HOST", "localhost")
     DB_PORT = int(os.getenv("DB_PORT", "5432"))
@@ -45,3 +50,8 @@ class Config:
         "quinta": "08:00-18:00", "sexta": "08:00-18:00", "sabado": "08:00-12:00",
         "domingo": "Fechado"
     }
+
+    # Segurança e Autenticação
+    SECRET_KEY = os.getenv("SECRET_KEY", "a_secret_key_that_is_long_and_random")
+    ALGORITHM = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 7 dias

@@ -1,17 +1,20 @@
-from fastapi import FastAPI, HTTPException, Request, BackgroundTasks
+from fastapi import FastAPI, HTTPException, Request, BackgroundTasks, Depends
+from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 import uvicorn
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, Any, Optional
 
 from models import MensagemEntrada, RespostaAssistente, TipoAcao, DadosAgendamento
 from assistente_ia import AssistenteIA
 from clinicorp_client import ClinicorpClient
+from zapi_client import ZAPIClient
 from config import Config
-from storage import init_db, save_message
+from storage import init_db, save_message, get_user_by_email, create_user
+import auth
 
 # Configuração de logging
 logging.basicConfig(
@@ -30,7 +33,7 @@ app = FastAPI(
 # Configuração de CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:3001", "http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -40,6 +43,7 @@ app.add_middleware(
 init_db()
 assistente_ia = AssistenteIA()
 clinicorp_client = ClinicorpClient()
+zapi_client = ZAPIClient()
 
 @app.get("/")
 async def root():
@@ -63,6 +67,50 @@ async def health_check():
         }
     }
 
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+
+@app.post("/token")
+async def login_for_access_token(form_data: OAuth2PasswordRequestForm = Depends()):
+    user = get_user_by_email(email=form_data.username)
+    if not user or not auth.verify_password(form_data.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=401,
+            detail="Incorrect username or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    access_token_expires = timedelta(minutes=Config.ACCESS_TOKEN_EXPIRE_MINUTES)
+    access_token = auth.create_access_token(
+        data={"sub": user["email"]}, expires_delta=access_token_expires
+    )
+    return {"access_token": access_token, "token_type": "bearer"}
+
+@app.post("/register")
+async def register_user(form_data: OAuth2PasswordRequestForm = Depends()):
+    user = get_user_by_email(email=form_data.username)
+    if user:
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered",
+        )
+
+    hashed_password = auth.get_password_hash(form_data.password)
+    create_user(email=form_data.username, name=form_data.username, role="user", password_hash=hashed_password)
+
+    return {"status": "success", "message": "User created successfully"}
+
+async def get_current_user(token: str = Depends(oauth2_scheme)):
+    credentials_exception = HTTPException(
+        status_code=401,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    email = auth.verify_token(token, credentials_exception)
+    user = get_user_by_email(email)
+    if user is None:
+        raise credentials_exception
+    return user
+
+
 @app.post("/webhook/zapi")
 async def webhook_zapi(request: Request, background_tasks: BackgroundTasks):
     """Webhook para receber mensagens do Z-API (WhatsApp)"""
@@ -76,13 +124,13 @@ async def webhook_zapi(request: Request, background_tasks: BackgroundTasks):
         raise HTTPException(status_code=500, detail="Erro interno do servidor")
 
 @app.post("/processar-mensagem")
-async def processar_mensagem(mensagem: MensagemEntrada):
+async def processar_mensagem(mensagem: MensagemEntrada, current_user: dict = Depends(get_current_user)):
     """Endpoint para processar mensagens diretamente"""
     try:
         logger.info(f"Processando mensagem: {mensagem.conteudo}")
         save_message(direction='in', content=mensagem.conteudo, phone=mensagem.telefone_remetente, status='received')
 
-        resposta = assistente_ia.processar_mensagem(mensagem)
+        resposta = await assistente_ia.processar_mensagem(mensagem)
 
         if resposta.acao:
             resultado_acao = await executar_acao(resposta.acao, resposta.dados)
@@ -98,7 +146,7 @@ async def processar_mensagem(mensagem: MensagemEntrada):
         raise HTTPException(status_code=500, detail="Erro ao processar mensagem")
 
 @app.post("/executar-acao")
-async def executar_acao_endpoint(acao: TipoAcao, dados: DadosAgendamento):
+async def executar_acao_endpoint(acao: TipoAcao, dados: DadosAgendamento, current_user: dict = Depends(get_current_user)):
     """Endpoint para executar ações específicas"""
     try:
         resultado = await executar_acao(acao, dados)
@@ -117,7 +165,7 @@ async def processar_mensagem_webhook(webhook_data: Dict[str, Any]):
 
         save_message(direction='in', content=mensagem.conteudo, phone=mensagem.telefone_remetente, status='received')
 
-        resposta = assistente_ia.processar_mensagem(mensagem)
+        resposta = await assistente_ia.processar_mensagem(mensagem)
 
         if resposta.acao:
             resultado_acao = await executar_acao(resposta.acao, resposta.dados)
@@ -196,7 +244,7 @@ async def executar_acao(acao: TipoAcao, dados: Optional[DadosAgendamento]) -> Op
 async def criar_agendamento(dados: DadosAgendamento) -> str:
     """Cria novo agendamento"""
     try:
-        resultado = clinicorp_client.criar_agendamento(dados)
+        resultado = await clinicorp_client.criar_agendamento(dados)
         
         if resultado:
             return f"✅ Agendamento criado com sucesso! ID: {resultado.get('id', 'N/A')}"
@@ -213,7 +261,7 @@ async def consultar_agendamento(dados: DadosAgendamento) -> str:
         if not dados.cpf:
             return "❌ CPF é necessário para consultar agendamentos."
         
-        agendamentos = clinicorp_client.consultar_agendamento(dados.cpf)
+        agendamentos = await clinicorp_client.consultar_agendamento(dados.cpf)
         
         if not agendamentos:
             return "📅 Nenhum agendamento encontrado para este CPF."
@@ -241,7 +289,7 @@ async def remarcar_agendamento(dados: DadosAgendamento) -> str:
             return "❌ CPF, nova data e hora são necessários para remarcar."
         
         # Primeiro consulta o agendamento existente
-        agendamentos = clinicorp_client.consultar_agendamento(dados.cpf)
+        agendamentos = await clinicorp_client.consultar_agendamento(dados.cpf)
         
         if not agendamentos:
             return "❌ Nenhum agendamento encontrado para remarcar."
@@ -253,7 +301,7 @@ async def remarcar_agendamento(dados: DadosAgendamento) -> str:
         if not agendamento_id:
             return "❌ ID do agendamento não encontrado."
         
-        resultado = clinicorp_client.remarcar_agendamento(agendamento_id, dados.data, dados.hora)
+        resultado = await clinicorp_client.remarcar_agendamento(agendamento_id, dados.data, dados.hora)
         
         if resultado:
             return f"✅ Agendamento remarcado com sucesso para {dados.data} às {dados.hora}!"
@@ -271,7 +319,7 @@ async def cancelar_agendamento(dados: DadosAgendamento) -> str:
             return "❌ CPF é necessário para cancelar agendamentos."
         
         # Primeiro consulta o agendamento existente
-        agendamentos = clinicorp_client.consultar_agendamento(dados.cpf)
+        agendamentos = await clinicorp_client.consultar_agendamento(dados.cpf)
         
         if not agendamentos:
             return "❌ Nenhum agendamento encontrado para cancelar."
@@ -283,7 +331,7 @@ async def cancelar_agendamento(dados: DadosAgendamento) -> str:
         if not agendamento_id:
             return "❌ ID do agendamento não encontrado."
         
-        resultado = clinicorp_client.cancelar_agendamento(agendamento_id)
+        resultado = await clinicorp_client.cancelar_agendamento(agendamento_id)
         
         if resultado:
             return "✅ Agendamento cancelado com sucesso!"
@@ -309,7 +357,7 @@ async def consultar_horarios(dados: DadosAgendamento) -> str:
         data_atual = data_inicio
         
         while data_atual <= data_fim:
-            horarios_dia = clinicorp_client.verificar_horarios_disponiveis(
+            horarios_dia = await clinicorp_client.verificar_horarios_disponiveis(
                 data_atual, dados.especialidade
             )
             horarios.extend(horarios_dia)
@@ -344,7 +392,7 @@ async def consultar_profissionais(dados: DadosAgendamento) -> str:
     try:
         especialidade = dados.especialidade if dados.especialidade else None
         
-        profissionais = clinicorp_client.listar_profissionais(especialidade)
+        profissionais = await clinicorp_client.listar_profissionais(especialidade)
         
         if not profissionais:
             especialidade_msg = f" para {especialidade}" if especialidade else ""
@@ -365,14 +413,12 @@ async def consultar_profissionais(dados: DadosAgendamento) -> str:
 async def enviar_resposta_whatsapp(telefone: str, mensagem: str):
     """Envia resposta de volta para o WhatsApp via Z-API"""
     try:
-        # Aqui você implementaria a integração com o Z-API para enviar mensagens
-        # Por enquanto, apenas loga a ação
         logger.info(f"Enviando resposta para {telefone}: {mensagem[:100]}...")
-        
-        # Exemplo de implementação (descomente e configure conforme necessário):
-        # zapi_client = ZAPIClient()
-        # await zapi_client.enviar_mensagem(telefone, mensagem)
-        
+        resultado = await zapi_client.enviar_mensagem(telefone, mensagem)
+        if resultado:
+            logger.info(f"Resposta enviada com sucesso via Z-API: {resultado}")
+        else:
+            logger.error(f"Falha ao enviar resposta via Z-API para {telefone}")
     except Exception as e:
         logger.error(f"Erro ao enviar resposta WhatsApp: {e}")
 

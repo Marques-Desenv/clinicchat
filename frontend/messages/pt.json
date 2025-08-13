@@ -1,0 +1,33 @@
+{
+  "LoginPage": {
+    "title": "Entrar",
+    "emailLabel": "E-mail",
+    "passwordLabel": "Senha",
+    "buttonText": "Entrar",
+    "registerPrompt": "Não tem uma conta?",
+    "registerLink": "Cadastre-se"
+  },
+  "RegisterPage": {
+    "title": "Cadastre-se",
+    "emailLabel": "E-mail",
+    "passwordLabel": "Senha",
+    "buttonText": "Cadastrar",
+    "loginPrompt": "Já tem uma conta?",
+    "loginLink": "Entrar"
+  },
+  "FilterBar": {
+    "all": "Todas as conversas",
+    "unread": "Não lidas",
+    "unsolved": "Não resolvidas",
+    "requestedHuman": "Solicitou humano",
+    "solved": "Resolvidas"
+  },
+  "ConversationsPage": {
+    "loading": "Carregando conversas...",
+    "error": "Erro ao carregar conversas",
+    "selectConversation": "Selecione uma conversa",
+    "typeMessage": "Digite uma mensagem...",
+    "contactDetails": "Detalhes do Contato",
+    "name": "Nome"
+  }
+}

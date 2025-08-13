@@ -1,24 +1,9 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
-import './globals.css'
-import { ThemeProvider } from '@/components/ThemeProvider'
+import { ReactNode } from 'react';
 
-const inter = Inter({ subsets: ['latin'] })
+type Props = {
+  children: ReactNode;
+};
 
-export const metadata: Metadata = {
-  title: 'Chatvolt Dashboard',
-  description: 'Conversas dashboard'
+export default function RootLayout({ children }: Props) {
+  return children;
 }
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <html lang="pt-BR" suppressHydrationWarning>
-      <body className={inter.className}>
-        <ThemeProvider>
-          {children}
-        </ThemeProvider>
-      </body>
-    </html>
-  )
-}
-
